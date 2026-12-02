@@ -1,0 +1,17 @@
+{
+  "name": "ocd-wallah",
+  "version": "2.0.0",
+  "private": true,
+  "description": "AI website builder with multiple AI providers, MongoDB, and Razorpay",
+  "engines": {
+    "node": ">=20 <27"
+  },
+  "scripts": {
+    "install:all": "npm ci --prefix backend && npm ci --prefix frontend",
+    "render-build": "npm ci --prefix backend && npm ci --prefix frontend && npm run build --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "start": "npm start --prefix backend",
+    "check": "npm run lint --prefix frontend && npm run build --prefix frontend"
+  }
+}
+

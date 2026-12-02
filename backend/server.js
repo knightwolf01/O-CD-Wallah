@@ -1,119 +1,123 @@
 import 'dotenv/config';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import express from 'express';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import cors from 'cors';
-import os from 'os';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import { config, serviceReadiness } from './src/config.js';
+import { connectDatabase, isDatabaseReady } from './src/db.js';
+import authRouter from './src/routes/auth.js';
+import billingRouter, { handleRazorpayWebhook } from './src/routes/billing.js';
+import generateRouter from './src/routes/generate.js';
+import projectsRouter from './src/routes/projects.js';
+import { publicPlans } from './src/plans.js';
 
 const app = express();
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+const frontendDirectory = path.resolve(currentDirectory, '../frontend/dist');
 
-// Security headers
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  next();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      fontSrc: ["'self'", 'data:'],
+      frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+      connectSrc: ["'self'", 'https://api.razorpay.com'],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+}));
+app.use(compression());
+app.use(cookieParser());
+
+app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), handleRazorpayWebhook);
+app.use(express.json({ limit: '2mb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+const generationLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
 });
 
-// Trust proxy for Render's forwarded headers
-app.set('trust proxy', 1);
+app.use('/api', apiLimiter);
 
-app.use(cors())
+app.get('/api/health', (_request, response) => {
+  const readiness = serviceReadiness();
+  const databaseConnected = isDatabaseReady();
+  response.json({
+    status: databaseConnected && readiness.authenticationConfigured ? 'ok' : 'degraded',
+    databaseConnected,
+    ...readiness,
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
 
-// Request size limit and parsing
-app.use(express.json({ 
-  limit: '1mb',
-  verify: (req, res, buf) => {
-    try {
-      JSON.parse(buf);
-    } catch(e) {
-      res.status(400).json({ error: 'Invalid JSON' });
-      throw new Error('Invalid JSON');
-    }
-  }
+app.get('/api/config', (_request, response) => {
+  const readiness = serviceReadiness();
+  response.json({
+    appName: 'O-CD Wallah',
+    plans: publicPlans(),
+    features: {
+      ai: readiness.aiConfigured,
+      authentication: readiness.authenticationConfigured && isDatabaseReady(),
+      payments: readiness.paymentsConfigured,
+    },
+  });
+});
+
+app.use('/api/auth', authLimiter, authRouter);
+app.use('/api/generate', generationLimiter, generateRouter);
+app.use('/api/projects', projectsRouter);
+app.use('/api/billing', billingRouter);
+
+app.use('/api', (_request, response) => response.status(404).json({ error: 'API route not found.' }));
+
+app.use(express.static(frontendDirectory, {
+  etag: true,
+  maxAge: config.isProduction ? '1h' : 0,
+  setHeaders: (response, filePath) => {
+    if (filePath.endsWith('index.html')) response.setHeader('Cache-Control', 'no-cache');
+  },
 }));
 
-const port = process.env.PORT || 3000;
-const platform = os.platform();
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
-const chat = model.startChat({
-  generationConfig: {
-    temperature: 0.7,
-    maxOutputTokens: 4096,
-  },
+app.use((request, response, next) => {
+  if (request.method !== 'GET') return next();
+  return response.sendFile(path.join(frontendDirectory, 'index.html'), (error) => {
+    if (error) next(error);
+  });
 });
 
-const chatHistory = new Map();
-
-if (!process.env.GEMINI_API_KEY) {
-  console.error('GEMINI_API_KEY missing in environment!');
-  process.exit(1);
-}
-
-// Health check endpoint for Render
-app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+app.use((error, _request, response, _next) => {
+  const status = Number.isInteger(error.status) ? error.status : 500;
+  if (status >= 500) console.error('[server]', error);
+  const message = status >= 500 && config.isProduction ? 'Something went wrong. Please try again.' : error.message;
+  response.status(status).json({ error: message || 'Unexpected server error.' });
 });
 
-app.post('/api/generate', async (req, res) => {
-  const startTime = Date.now();
-  
-  try {
-    const { prompt } = req.body;
-    
-    if (!prompt || prompt.trim().length === 0) {
-      return res.status(400).json({ error: 'Prompt required' });
-    }
-
-    const systemInstruction = `You are an expert AI assistant specializing in web development and programming. Operating System: ${platform}
-
-Key Principles:
-1. Provide clear, structured responses
-2. Break down complex problems into manageable steps
-3. Include code examples when relevant
-4. Explain technical concepts in an accessible way
-5. Focus on modern best practices and standards
-6. Always consider security, performance, and accessibility
-
-When providing code:
-- Use modern syntax and patterns
-- Include helpful comments
-- Follow industry best practices
-- Consider cross-browser compatibility
-- Implement error handling
-- Focus on clean, maintainable code
-
-For web development:
-- Recommend responsive design patterns
-- Suggest semantic HTML structure
-- Promote accessibility best practices
-- Consider performance optimization
-- Include security considerations
-
-Current request: ${prompt}
-
-Please provide a detailed, well-structured response that addresses all aspects of the request.`;
-
-    const result = await model.generateContent([
-      { text: systemInstruction },
-      { text: prompt }
-    ]);
-
-    const response = await result.response;
-    const text = response.text();
-
-    return res.json({ 
-      text: text
-    });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: 'Server error', details: err.message });
-  }
+app.listen(config.port, '0.0.0.0', () => {
+  console.log(`[server] O-CD Wallah listening on port ${config.port}.`);
+  connectDatabase();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true }));
-
-const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
+export default app;
