@@ -20,9 +20,10 @@ export async function api(path, options = {}) {
   })
 
   const contentType = response.headers.get('content-type') || ''
-  const data = contentType.includes('application/json')
-    ? await response.json()
-    : { error: await response.text() }
+  if (!contentType.includes('application/json')) {
+    throw new ApiError('The API did not return a JSON response. Please try again.', response.status)
+  }
+  const data = await response.json()
 
   if (!response.ok) {
     throw new ApiError(data.error || 'Request failed. Please try again.', response.status, data)

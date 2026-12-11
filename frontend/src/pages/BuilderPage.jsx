@@ -216,6 +216,14 @@ export default function BuilderPage() {
         </div>
       </header>
 
+      <div className="workspace-mode-bar">
+        <div className="mode-toggle" role="group" aria-label="Workspace view">
+          <button aria-pressed={workspaceMode === 'code'} onClick={() => setWorkspaceMode('code')}><Code2 size={15} /> Code</button>
+          <button aria-pressed={workspaceMode === 'split'} onClick={() => setWorkspaceMode('split')}>Split</button>
+          <button aria-pressed={workspaceMode === 'preview'} onClick={() => setWorkspaceMode('preview')}><Eye size={15} /> Preview</button>
+        </div>
+      </div>
+
       <main className={`studio-layout mode-${workspaceMode}`}>
         <aside className="ai-panel">
           <div className="panel-heading">
@@ -245,11 +253,7 @@ export default function BuilderPage() {
 
         <section className="editor-panel">
           <div className="workspace-toolbar">
-            <div className="mode-toggle">
-              <button className={workspaceMode === 'code' ? 'active' : ''} onClick={() => setWorkspaceMode('code')}><Code2 size={15} /> Code</button>
-              <button className={workspaceMode === 'split' ? 'active' : ''} onClick={() => setWorkspaceMode('split')}>Split</button>
-              <button className={workspaceMode === 'preview' ? 'active' : ''} onClick={() => setWorkspaceMode('preview')}><Eye size={15} /> Preview</button>
-            </div>
+            <span>Source files</span>
             <div className="editor-tools">
               <button onClick={copyCode} title="Copy active file">{copied ? <Check size={16} /> : <Copy size={16} />}</button>
             </div>

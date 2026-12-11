@@ -13,21 +13,19 @@ O-CD Wallah is a full-stack AI website builder. Users can create an account, gen
 - Razorpay Orders checkout, server-side signature verification, and signed webhooks
 - Credit-based Starter, Pro, and Studio pricing
 - Rate limiting, security headers, payload limits, and health diagnostics
-- One Render web service for both the React app and Express API
+- Separate deploys for the React frontend and Express API
 
 ## Architecture
 
 ```text
-Browser
-  └── Render web service
-      ├── React/Vite static app
-      ├── Express API
-      ├── Configured AI provider
-      ├── MongoDB Atlas
-      └── Razorpay
+Browser → Render Static Site (frontend/)
+               └── /api/* rewrite → Render Web Service (backend/)
+                                         ├── Configured AI provider
+                                         ├── MongoDB Atlas
+                                         └── Razorpay
 ```
 
-The frontend always calls same-origin `/api/*` routes. This avoids the production proxy and CORS mismatch that caused the previous Render deployment to fail.
+The browser calls same-origin `/api/*` routes on the frontend. Vite forwards them locally, and Render's static-site rewrite forwards them in production. This preserves the HTTP-only session cookie while allowing each app to be built and deployed independently.
 
 ## Local setup
 
@@ -71,32 +69,35 @@ npm run dev --prefix backend
 npm run dev --prefix frontend
 ```
 
-The Vite development server proxies `/api` to `http://localhost:3000`.
+The Vite development and preview servers proxy `/api` to `http://localhost:3000`. Set `API_PROXY_TARGET` in the frontend process environment if your local API uses a different origin.
 Restart the backend after changing provider settings. Open `/api/health` to check `aiProvider` and `aiConfigured`. Generate a site to verify the provider accepts the credentials.
 
 ## Render deployment
 
 1. Push this repository to GitHub.
-2. In Render, create a new Blueprint from the repository. Render reads `render.yaml` and creates one `ocd-wallah` web service.
-3. Add the secret environment variables requested by the Blueprint:
+2. In Render, sync the Blueprint from `render.yaml`. It defines two services with separate root directories:
+   - `ocd-wallah` is the Express web service from `backend/`. It installs only backend packages.
+   - `ocd-wallah-frontend` is the static site from `frontend/`. Its build publishes `dist`.
+3. Add the secret environment variables to the backend service:
    - `MONGODB_URI`
    - `RAZORPAY_KEY_ID`
    - `RAZORPAY_KEY_SECRET`
    - `RAZORPAY_WEBHOOK_SECRET`
 4. In the service's Environment settings, set `AI_PROVIDER` and the matching key from the table. Ensure the MongoDB cluster permits connections from the Render service and that the database user has read/write access.
-5. Deploy and open `/api/health`. A fully configured service reports `"status":"ok"`.
-6. In Razorpay, set the webhook URL to `https://YOUR-SERVICE.onrender.com/api/billing/webhook` and enable `payment.captured`.
+5. Check the frontend's `/api/*` rewrite against the backend's actual public URL. The Blueprint uses `https://ocd-wallah.onrender.com` as the API origin. If Render assigned a different host, update the rewrite destination in `render.yaml`. Keep the API rewrite above the SPA fallback.
+6. Open `/api/health` on the backend and then on the frontend. Check sign-in and reload the dashboard from its direct URL to verify the rewrite, session cookie, and SPA routing.
+7. In Razorpay, keep the webhook pointed at the backend's `/api/billing/webhook` and enable `payment.captured`.
 
 `JWT_SECRET` is generated automatically by the Blueprint. Never put any secret in a `VITE_*` variable or commit a real `.env` file.
 
-If the old deployment still contains separate `ocd-wallah-frontend` and `ocd-wallah-backend` services, replace them with this single Blueprint service. The old static service is no longer used.
+Use the frontend service URL as the public app link. Keep the backend service URL for API checks and Razorpay webhooks.
 
 ## Commands
 
 ```bash
-npm run check          # lint and production frontend build
-npm run render-build   # exact Render build command
-npm start              # exact Render start command
+npm run check                    # lint and build the frontend
+npm run build --prefix frontend  # build the frontend into frontend/dist
+npm start --prefix backend       # start the API
 ```
 
 ## Payment model

@@ -58,7 +58,7 @@ export default function PricingPage() {
         description: `${data.plan.name} · ${data.plan.credits} credits`,
         order_id: data.order.id,
         prefill: { name: user.name, email: user.email },
-        theme: { color: '#86f35f' },
+        theme: { color: '#171717' },
         modal: { ondismiss: () => setBuying('') },
         handler: async (paymentResponse) => {
           try {
@@ -89,7 +89,7 @@ export default function PricingPage() {
       <main className="pricing-main section-shell">
         <div className="pricing-hero">
           <div className="eyebrow"><Sparkles size={14} /> Simple credit packs</div>
-          <h1>Pay for momentum,<br /><em>not another subscription.</em></h1>
+          <h1>Choose a <em>credit pack.</em></h1>
           <p>Credits never expire. One generation or refinement uses one credit.</p>
           {user && <div className="current-balance"><Zap size={15} /> You currently have <strong>{user.credits} credits</strong></div>}
         </div>
@@ -99,7 +99,6 @@ export default function PricingPage() {
         <div className="pricing-grid">
           {plans.map((plan) => (
             <article className={`pricing-card ${plan.id === 'pro' ? 'pricing-card-featured' : ''}`} key={plan.id}>
-              {plan.id === 'pro' && <div className="popular-tag">Most popular</div>}
               <header><span>{plan.name}</span><p>{plan.description}</p></header>
               <div className="price-line"><strong>{plan.displayPrice}</strong>{plan.id !== 'free' && <small>one time</small>}</div>
               <div className="credits-line"><Zap size={16} /> {plan.credits} generation credits</div>

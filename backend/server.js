@@ -1,6 +1,4 @@
 import 'dotenv/config';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -15,27 +13,15 @@ import projectsRouter from './src/routes/projects.js';
 import { publicPlans } from './src/plans.js';
 
 const app = express();
-const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-const frontendDirectory = path.resolve(currentDirectory, '../frontend/dist');
-
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", 'data:', 'blob:'],
-      fontSrc: ["'self'", 'data:'],
-      frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
-      connectSrc: ["'self'", 'https://api.razorpay.com'],
-    },
-  },
-  crossOriginEmbedderPolicy: false,
-}));
+app.use(helmet());
 app.use(compression());
 app.use(cookieParser());
+app.use('/api', (_request, response, next) => {
+  response.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), handleRazorpayWebhook);
 app.use(express.json({ limit: '2mb' }));
@@ -91,22 +77,7 @@ app.use('/api/generate', generationLimiter, generateRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/billing', billingRouter);
 
-app.use('/api', (_request, response) => response.status(404).json({ error: 'API route not found.' }));
-
-app.use(express.static(frontendDirectory, {
-  etag: true,
-  maxAge: config.isProduction ? '1h' : 0,
-  setHeaders: (response, filePath) => {
-    if (filePath.endsWith('index.html')) response.setHeader('Cache-Control', 'no-cache');
-  },
-}));
-
-app.use((request, response, next) => {
-  if (request.method !== 'GET') return next();
-  return response.sendFile(path.join(frontendDirectory, 'index.html'), (error) => {
-    if (error) next(error);
-  });
-});
+app.use((_request, response) => response.status(404).json({ error: 'API route not found.' }));
 
 app.use((error, _request, response, _next) => {
   const status = Number.isInteger(error.status) ? error.status : 500;

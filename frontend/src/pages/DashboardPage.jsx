@@ -2,7 +2,6 @@ import {
   ArrowUpRight,
   Clock3,
   Code2,
-  FolderOpen,
   LayoutTemplate,
   LoaderCircle,
   MoreHorizontal,
@@ -146,16 +145,11 @@ export default function DashboardPage() {
             <div className="projects-loading"><LoaderCircle className="spin" /><span>Loading projects</span></div>
           ) : projects.length ? (
             <div className="project-grid">
-              {projects.map((project, index) => (
+              {projects.map((project) => (
                 <article className="project-card" key={project.id}>
-                  <Link className={`project-thumb thumb-${index % 4}`} to={`/app/projects/${project.id}`}>
-                    <div className="thumb-browser"><span /><span /><span /></div>
-                    <div className="thumb-layout"><i /><section><b /><b /><b /></section></div>
-                    <div className="project-open"><FolderOpen size={17} /> Open project</div>
-                  </Link>
                   <div className="project-card-body">
                     <div>
-                      <Link to={`/app/projects/${project.id}`}>{project.title}</Link>
+                      <Link to={`/app/projects/${project.id}`}>{project.title} <ArrowUpRight size={17} /></Link>
                       <p>{project.summary || 'AI-generated website project'}</p>
                     </div>
                     <button className="icon-button" onClick={() => setMenuProject(menuProject === project.id ? null : project.id)} aria-label="Project options"><MoreHorizontal size={18} /></button>

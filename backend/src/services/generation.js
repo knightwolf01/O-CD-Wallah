@@ -72,7 +72,8 @@ Rules:
 - Always include index.html, styles.css, and script.js. Include extra local files only when useful.
 - Use semantic HTML, responsive CSS, keyboard accessibility, strong visual hierarchy, and realistic copy.
 - Use only HTML, CSS, and vanilla JavaScript. Do not require npm, build tools, external APIs, or missing assets.
-- Prefer CSS gradients, inline SVG, and tasteful motion that respects prefers-reduced-motion.
+- Choose typography, spacing, and imagery that fit the subject. Use motion to clarify transitions or emphasize content and respect prefers-reduced-motion.
+- Avoid generic hero copy, decorative badges, gratuitous gradients, and repetitive card grids. Use them only when the brief calls for them.
 - Never include secrets, analytics IDs, trackers, unsafe eval, or code that exfiltrates data.
 - Make the result distinctive and portfolio-ready, not a generic template.
 - Suggestions must be concise follow-up improvements the user can request.`;

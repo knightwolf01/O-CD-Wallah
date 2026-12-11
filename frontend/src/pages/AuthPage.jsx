@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo.jsx'
@@ -40,18 +40,13 @@ export default function AuthPage({ mode }) {
       <section className="auth-aside">
         <div className="auth-aside-top"><Logo /></div>
         <div className="auth-aside-content">
-          <div className="eyebrow eyebrow-dark"><Sparkles size={14} /> Your AI product studio</div>
-          <h1>Build the idea you keep thinking about.</h1>
-          <p>Generate a polished site, shape every detail, and leave with production-ready source code.</p>
+          <h1>A brief. A build.<br /> <em>Your code.</em></h1>
+          <p>Generate a website, refine it in the studio, and export the source files.</p>
           <ul>
             <li><Check size={17} /> Five free AI generations</li>
             <li><Check size={17} /> Projects saved securely</li>
             <li><Check size={17} /> Code export included</li>
           </ul>
-        </div>
-        <div className="auth-aside-card">
-          <ShieldCheck size={20} />
-          <div><strong>Your keys stay on the server</strong><span>AI and payment credentials never reach the browser.</span></div>
         </div>
       </section>
 

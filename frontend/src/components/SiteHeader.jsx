@@ -18,10 +18,10 @@ export default function SiteHeader({ workspace = false }) {
     <header className={`site-header ${workspace ? 'site-header-workspace' : ''}`}>
       <div className="header-inner">
         <Logo />
-        <button className="mobile-menu-button" onClick={() => setOpen((value) => !value)} aria-label="Toggle navigation">
+        <button className="mobile-menu-button" onClick={() => setOpen((value) => !value)} aria-label="Toggle navigation" aria-expanded={open} aria-controls="main-navigation">
           {open ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <nav className={`header-nav ${open ? 'is-open' : ''}`} aria-label="Main navigation">
+        <nav className={`header-nav ${open ? 'is-open' : ''}`} id="main-navigation" aria-label="Main navigation">
           {!workspace && (
             <>
               <NavLink to="/" end>Product</NavLink>
