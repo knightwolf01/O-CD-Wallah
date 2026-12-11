@@ -8,6 +8,7 @@
   },
   "scripts": {
     "install:all": "npm ci --prefix backend && npm ci --prefix frontend",
+    "render-build": "npm ci --prefix backend --omit=dev",
     "build": "npm run build --prefix frontend",
     "start": "npm start --prefix backend",
     "check": "npm run lint --prefix frontend && npm run build --prefix frontend"
